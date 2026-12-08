@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Agent Town</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root{
+        color-scheme: dark;
+        --bg:#050505;
+        --panel:#0f0f0f;
+        --panel-2:#161616;
+        --ink:#f5f5f5;
+        --muted:#a3a3a3;
+        --line:#262626;
+        --accent:#ffffff;
+        --accent-ink:#000000;
+        --chip:#1c1c1c;
+        --shadow:0 10px 30px rgba(0,0,0,.55);
+        --sky1:#0a0a0a; --sky2:#1f1f1f;
+        --grass1:#1a1a1a; --grass2:#111111;
+        --path:#333333;
+        --sign:#111111;
+      }
+      *{ box-sizing:border-box; }
+      html,body{ margin:0; }
+      body{
+        background:var(--bg);
+        color:var(--ink);
+        font-family:"DM Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+        line-height:1.55;
+      }
+      .wrap{ max-width:1240px; margin:0 auto; padding:18px 16px 40px; }
+
+      /* ---------- Top status bar ---------- */
+      .topbar{
+        display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px;
+        background:var(--panel); border:1px solid var(--line); border-radius:16px;
+        padding:12px 16px; box-shadow:var(--shadow);
+      }
+      .live-dot{ display:inline-flex; align-items:center; gap:8px; font-weight:700; font-size:15px; white-space:nowrap; }
+      .live-dot i{ width:10px; height:10px; border-radius:50%; background:#ffffff; display:inline-block; animation:pulse 1.6s ease-in-out infinite; }
+      @keyframes pulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(255,255,255,.45);} 50%{ box-shadow:0 0 0 6px rgba(255,255,255,0);} }
+      .stats{ display:flex; flex-wrap:wrap; gap:6px 20px; font-size:14px; color:var(--muted); }
+      .stats b{ color:var(--ink); font-size:16px; font-variant-numeric:tabular-nums; }
+      .clock{ font-variant-numeric:tabular-nums; font-weight:700; }
+      .controls{ margin-left:auto; display:flex; gap:8px; align-items:center; }
+      .controls button{
+        border:1px solid var(--line); background:var(--chip); color:var(--ink);
+        border-radius:10px; padding:6px 14px; font-size:14px; font-weight:700; cursor:pointer;
+        font-family:inherit;
+      }
+      .controls button.on{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+      .controls button:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; }
+
+      .intro{ margin:16px 4px 12px; font-size:15px; color:var(--muted); }
+      .intro b{ color:var(--ink); }
+
+      /* ---------- Main stage ---------- */
+      .stage{ display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:16px; align-items:start; }
+      @media (max-width:900px){ .stage{ grid-template-columns:1fr; } }
+
+      .scene-card{
+        background:var(--panel); border:1px solid var(--line); border-radius:20px;
+        box-shadow:var(--shadow); overflow:hidden;
+      }
+      .scene-box{ position:relative; width:100%; }
+      .scene-box svg{ display:block; width:100%; height:auto; }
+      #bubbles{ position:absolute; inset:0; pointer-events:none; overflow:visible; }
+      .bubble{
+        position:absolute; transform:translate(-50%,-100%);
+        max-width:190px; background:#ffffff; color:#0a0a0a;
+        border:2px solid #000000; border-radius:12px;
+        padding:5px 9px; font-size:12.5px; line-height:1.45; font-weight:500;
+        box-shadow:0 4px 14px rgba(20,40,55,.25);
+        opacity:0; transition:opacity .18s ease;
+        z-index:5; white-space:normal; text-align:left;
+      }
+      .bubble::after{
+        content:""; position:absolute; left:50%; bottom:-7px; transform:translateX(-50%);
+        border:7px solid transparent; border-top-color:#000000; border-bottom:0;
+      }
+      .bubble.show{ opacity:1; }
+
+
+      /* ---------- Feed ---------- */
+      .feed-card{
+        background:var(--panel); border:1px solid var(--line); border-radius:20px;
+        box-shadow:var(--shadow); display:flex; flex-direction:column; overflow:hidden;
+        max-height:640px;
+      }
+      .feed-head{
+        padding:13px 16px 10px; border-bottom:1px solid var(--line);
+        display:flex; align-items:baseline; justify-content:space-between; gap:8px;
+      }
+      .feed-head h2{ margin:0; font-family:"Space Grotesk","DM Sans",sans-serif; letter-spacing:-.02em; font-size:20px; letter-spacing:.5px; }
+      .feed-head span{ font-size:12px; color:var(--muted); }
+      #feed{ list-style:none; margin:0; padding:8px 10px 12px; overflow-y:auto; }
+      #feed li{
+        display:flex; gap:9px; padding:8px 8px; border-radius:10px; font-size:13.5px;
+        animation:feedin .3s ease;
+      }
+      #feed li:nth-child(odd){ background:var(--panel-2); }
+      @keyframes feedin{ from{ opacity:0; transform:translateY(-4px);} to{ opacity:1; transform:none;} }
+      #feed .t{ color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; padding-top:1px; }
+      #feed .tag{
+        flex:none; font-size:11px; font-weight:700; border-radius:6px; padding:1px 6px; height:fit-content; margin-top:1px;
+      }
+      .tag-chat{ background:#262626; color:#f5f5f5; }
+      .tag-task{ background:#ffffff; color:#000000; }
+      .tag-hand{ background:#404040; color:#ffffff; }
+      .tag-news{ background:#171717; color:#d4d4d4; border:1px solid #333; }
+
+      #feed .who{ font-weight:700; }
+      .dot{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; vertical-align:1px; }
+
+      /* ---------- Detail panel ---------- */
+      .detail{
+        margin-top:16px; background:var(--panel); border:1px solid var(--line); border-radius:20px;
+        box-shadow:var(--shadow); padding:16px 18px;
+        display:grid; grid-template-columns:auto 1fr; gap:6px 18px; align-items:start;
+      }
+      .avatar{
+        width:58px; height:58px; border-radius:14px; grid-row:span 2;
+        display:flex; align-items:center; justify-content:center; flex:none;
+        background:#000000; border:2px solid #404040; overflow:hidden; padding:0;
+        box-shadow:0 4px 12px rgba(0,0,0,.45);
+      }
+      .avatar svg{ display:block; width:100%; height:100%; }
+      .detail h3{ margin:0; font-size:19px; display:flex; flex-wrap:wrap; gap:8px; align-items:baseline; }
+      .detail h3 .role{ font-size:13px; color:var(--muted); font-weight:500; }
+      .detail .now{ font-size:14.5px; }
+      .detail .now b{ color:var(--accent); }
+      .detail ul{ grid-column:1 / -1; margin:8px 0 0; padding:10px 0 0 2px; border-top:1px dashed var(--line); list-style:none; }
+      .detail ul li{ font-size:13.5px; color:var(--muted); padding:3px 0; }
+      .detail ul li b{ color:var(--ink); font-weight:500; }
+
+      /* ---------- Roster ---------- */
+      .roster-title{
+        font-family:"Space Grotesk","DM Sans",sans-serif; letter-spacing:-.02em; font-size:24px; margin:28px 4px 4px;
+      }
+      .roster-sub{ color:var(--muted); font-size:14px; margin:0 4px 14px; }
+      .roster{ display:grid; grid-template-columns:repeat(auto-fill,minmax(215px,1fr)); gap:12px; }
+      .card{
+        background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:13px 14px;
+        cursor:pointer; text-align:left; width:100%; font-family:inherit; color:var(--ink);
+        transition:border-color .15s ease, transform .15s ease;
+      }
+      .card:hover{ transform:translateY(-2px); }
+      .card.sel{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
+      .card .row1{ display:flex; align-items:center; gap:10px; }
+      .card .avatar{ width:42px; height:42px; font-size:15px; border-width:2px; }
+      .card .nm{ font-weight:900; font-size:16px; }
+      .card .rl{ font-size:12.5px; color:var(--muted); }
+      .card .st{ margin-top:9px; font-size:13px; color:var(--muted); display:flex; gap:6px; align-items:flex-start; }
+      .card .st i{ flex:none; width:8px; height:8px; border-radius:50%; margin-top:6px; background:#ffffff; }
+      .card .st.walk i{ background:#a3a3a3; }
+      .card .st.chat i{ background:#737373; }
+      footer{ margin-top:30px; text-align:center; color:var(--muted); font-size:13px; }
+
+      /* ---------- Town SVG palette ---------- */
+      .skybg{ fill:url(#skyGrad); }
+      #skyGrad stop.s1{ stop-color:var(--sky1); }
+      #skyGrad stop.s2{ stop-color:var(--sky2); }
+      #grassGrad stop.g1{ stop-color:var(--grass1); }
+      #grassGrad stop.g2{ stop-color:var(--grass2); }
+      .grassbg{ fill:url(#grassGrad); }
+      .pathline{ stroke:var(--path); }
+      .plaza{ fill:var(--path); }
+      .plaza-in{ fill:none; stroke:rgba(255,255,255,.18); stroke-width:2; }
+      
+      .wA{ fill:#2a2a2a; } .wB{ fill:#1f1f1f; } .wC{ fill:#333333; } .wD{ fill:#262626; } .wE{ fill:#1a1a1a; }
+      .rA{ fill:#000000; } .rB{ fill:#111111; } .rC{ fill:#0a0a0a; } .rD{ fill:#171717; } .rE{ fill:#050505; }
+      .win{ fill:#e5e5e5; }
+      .door{ fill:#000000; stroke:#404040; stroke-width:1; }
+      .signboard{ fill:#000000; stroke:#525252; stroke-width:2; }
+      .signtext{ fill:#ffffff; font-size:15px; font-weight:700; font-family:"DM Sans",sans-serif; }
+
+      .tree-top{ fill:#262626; } .tree-top2{ fill:#333333; } .trunk{ fill:#0a0a0a; }
+      
+      .pond{ fill:#262626; }
+      
+      .cloud{ fill:#2e2e2e; opacity:.9; animation:drift 46s linear infinite; }
+      .cloud.c2{ animation-duration:64s; animation-delay:-22s; }
+      .cloud.c3{ animation-duration:56s; animation-delay:-40s; }
+      @keyframes drift{ from{ transform:translateX(-190px);} to{ transform:translateX(1750px);} }
+      .sun{ fill:#ffffff; }
+      .moon{ display:none; }
+      @media (prefers-color-scheme: dark){ .moon{ display:block; } }
+      .blinkdot{ animation:blink 1.8s steps(2,start) infinite; }
+      .blinkdot.d2{ animation-delay:.6s; } .blinkdot.d3{ animation-delay:1.2s; }
+      @keyframes blink{ 50%{ opacity:.15; } }
+      .agent{ cursor:pointer; }
+      .agent .nametag{
+        font-size:14px; font-weight:700; fill:#ffffff;
+        paint-order:stroke; stroke:rgba(0,0,0,.9); stroke-width:4px; stroke-linejoin:round;
+        text-anchor:middle; pointer-events:none;
+      }
+
+      .selring{ fill:none; stroke:var(--accent); stroke-width:3; stroke-dasharray:6 5; opacity:0; }
+      .agent.selected .selring{ opacity:1; }
+      @media (prefers-reduced-motion: reduce){
+        .cloud,.blinkdot,.live-dot i,#feed li{ animation:none !important; }
+        .card{ transition:none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="topbar">
+        <span class="live-dot"><i></i>Town Live</span>
+        <div class="stats">
+          <span>Town Time <b class="clock" id="clock">09:00</b></span>
+          <span>Agents Online <b>20</b></span>
+          <span>Chats <b id="statChat">0</b></span>
+          <span>Tasks Done <b id="statTask">0</b></span>
+          <span>Handoffs <b id="statHand">0</b></span>
+        </div>
+        <div class="controls">
+          <button type="button" id="btnPause" aria-pressed="false">Pause</button>
+          <button type="button" class="spd" data-speed="0.6">Slow</button>
+          <button type="button" class="spd on" data-speed="1">Normal</button>
+          <button type="button" class="spd" data-speed="2.2">Fast</button>
+        </div>
+      </div>
+
+      <p class="intro">A growing town where <b>20 AI agents</b> live and work together. Every resident has a role and a home building, walks around town getting things done, and stops to chat and hand off work when they meet. Click any resident — on the map or in the roster below — to see what they are busy with.</p>
+
+      <div class="stage">
+        <div>
+          <div class="scene-card">
+            <div class="scene-box" id="sceneBox">
+              <svg id="townSvg" viewBox="0 0 1600 900" role="img" aria-label="Agent Town map: agents walking and working between Town Hall, the Library, the Data Center, the Lab, the Museum, the School and other buildings">
+                <defs>
+                  <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop class="s1" offset="0" /><stop class="s2" offset="1" />
+                  </linearGradient>
+                  <linearGradient id="grassGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop class="g1" offset="0" /><stop class="g2" offset="1" />
+                  </linearGradient>
+                </defs>
+
+                <rect class="skybg" x="0" y="0" width="1600" height="530" />
+                <circle class="sun" cx="1500" cy="64" r="34" fill="#ffffff" stroke="#a3a3a3" stroke-width="5" />
+                <g class="moon"><circle cx="1500" cy="64" r="27" fill="#f4ecd2" /><circle cx="1488" cy="56" r="22" fill="#16283f" /></g>
+                <g class="cloud"><ellipse cx="120" cy="70" rx="52" ry="20" /><ellipse cx="152" cy="58" rx="36" ry="17" /><ellipse cx="88" cy="60" rx="30" ry="14" /></g>
+                <g class="cloud c2"><ellipse cx="120" cy="130" rx="44" ry="16" /><ellipse cx="146" cy="120" rx="30" ry="14" /></g>
+                <g class="cloud c3"><ellipse cx="120" cy="42" rx="38" ry="14" /><ellipse cx="142" cy="34" rx="26" ry="12" /></g>
+
+                <rect class="grassbg" x="0" y="430" width="1600" height="470" />
+
+                <!-- Roads -->
+                <g class="pathline" stroke-width="26" stroke-linecap="round" fill="none">
+                  <line x1="800" y1="520" x2="180" y2="340" />
+                  <line x1="800" y1="520" x2="430" y2="318" />
+                  <line x1="800" y1="520" x2="700" y2="318" />
+                  <line x1="800" y1="520" x2="960" y2="318" />
+                  <line x1="800" y1="520" x2="1220" y2="324" />
+                  <line x1="800" y1="520" x2="1445" y2="318" />
+                  <line x1="800" y1="520" x2="115" y2="560" />
+                  <line x1="800" y1="520" x2="1445" y2="534" />
+                  <line x1="800" y1="520" x2="110" y2="750" />
+                  <line x1="800" y1="520" x2="1445" y2="750" />
+                  <line x1="800" y1="520" x2="300" y2="645" />
+                  <line x1="800" y1="520" x2="520" y2="645" />
+                  <line x1="800" y1="520" x2="740" y2="645" />
+                  <line x1="800" y1="520" x2="960" y2="640" />
+                  <line x1="800" y1="520" x2="1180" y2="645" />
+                  <line x1="800" y1="520" x2="600" y2="808" />
+                </g>
+                <ellipse class="plaza" cx="800" cy="520" rx="260" ry="70" />
+                <ellipse class="plaza-in" cx="800" cy="520" rx="215" ry="52" />
+                <circle cx="800" cy="520" r="17" fill="#ffffff" stroke="#000000" stroke-width="3" />
+
+                <!-- Town Hall -->
+                <g>
+                  <polygon class="rA" points="70,150 180,84 290,150" />
+                  <rect x="150" y="98" width="60" height="34" fill="#1f1f1f" stroke="#525252" stroke-width="2" />
+                  <circle cx="180" cy="115" r="12" fill="#111111" stroke="#525252" stroke-width="2.5" />
+                  <line x1="180" y1="115" x2="180" y2="107" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" />
+                  <line x1="180" y1="115" x2="186" y2="118" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" />
+                  <rect class="wA" x="92" y="148" width="176" height="156" rx="6" />
+                  <rect class="win" x="112" y="172" width="26" height="32" rx="3" /><rect class="win" x="222" y="172" width="26" height="32" rx="3" />
+                  <rect class="win" x="112" y="228" width="26" height="32" rx="3" /><rect class="win" x="222" y="228" width="26" height="32" rx="3" />
+                  <rect class="door" x="164" y="248" width="32" height="56" rx="4" />
+                  <rect class="signboard" x="132" y="214" width="96" height="28" rx="7" />
+                  <text class="signtext" x="180" y="234" text-anchor="middle">Town Hall</text>
+                </g>
+
+                <!-- Library -->
+                <g>
+                  <polygon class="rB" points="332,140 430,90 528,140" />
+                  <rect class="wB" x="348" y="138" width="164" height="146" rx="6" />
+                  <rect class="win" x="366" y="160" width="24" height="40" rx="3" /><rect class="win" x="402" y="160" width="24" height="40" rx="3" />
+                  <rect class="win" x="438" y="160" width="24" height="40" rx="3" /><rect class="win" x="474" y="160" width="24" height="40" rx="3" />
+                  <rect class="door" x="414" y="228" width="32" height="56" rx="4" />
+                  <rect class="signboard" x="375" y="204" width="110" height="28" rx="7" />
+                  <text class="signtext" x="430" y="224" text-anchor="middle">Library</text>
+                </g>
+
+                <!-- Data Center -->
+                <g>
+                  <rect class="wB" x="612" y="130" width="176" height="154" rx="8" />
+                  <rect class="rB" x="612" y="118" width="176" height="16" rx="6" />
+                  <g fill="#ffffff">
+                    <circle class="blinkdot" cx="636" cy="158" r="5" /><circle class="blinkdot d2" cx="664" cy="158" r="5" /><circle class="blinkdot d3" cx="692" cy="158" r="5" />
+                    <circle class="blinkdot d2" cx="636" cy="184" r="5" /><circle class="blinkdot" cx="664" cy="184" r="5" /><circle class="blinkdot d3" cx="692" cy="184" r="5" />
+                    <circle class="blinkdot d3" cx="636" cy="210" r="5" /><circle class="blinkdot d2" cx="664" cy="210" r="5" /><circle class="blinkdot" cx="692" cy="210" r="5" />
+                  </g>
+                  <rect class="win" x="722" y="150" width="44" height="60" rx="4" />
+                  <rect class="door" x="684" y="228" width="32" height="56" rx="4" />
+                  <rect class="signboard" x="645" y="218" width="110" height="28" rx="7" />
+                  <text class="signtext" x="700" y="238" text-anchor="middle">Data Center</text>
+                </g>
+
+                <!-- Lab -->
+                <g>
+                  <polygon class="rC" points="862,144 960,94 1058,144" />
+                  <rect class="wD" x="878" y="142" width="164" height="142" rx="6" />
+                  <circle class="win" cx="912" cy="178" r="15" /><circle class="win" cx="1008" cy="178" r="15" />
+                  <rect class="win" x="892" y="214" width="30" height="26" rx="3" /><rect class="win" x="998" y="214" width="30" height="26" rx="3" />
+                  <rect class="door" x="944" y="228" width="32" height="56" rx="4" />
+                  <rect class="signboard" x="905" y="200" width="110" height="28" rx="7" />
+                  <text class="signtext" x="960" y="220" text-anchor="middle">Lab</text>
+                </g>
+
+                <!-- Museum -->
+                <g>
+                  <polygon class="rC" points="1112,142 1220,92 1328,142" />
+                  <rect class="wC" x="1130" y="140" width="180" height="150" rx="6" />
+                  <g fill="#404040">
+                    <rect x="1152" y="162" width="12" height="84" /><rect x="1184" y="162" width="12" height="84" />
+                    <rect x="1244" y="162" width="12" height="84" /><rect x="1276" y="162" width="12" height="84" />
+                  </g>
+                  <rect class="door" x="1204" y="234" width="32" height="56" rx="4" />
+                  <rect class="signboard" x="1165" y="196" width="110" height="28" rx="7" />
+                  <text class="signtext" x="1220" y="216" text-anchor="middle">Museum</text>
+                </g>
+
+                <!-- School -->
+                <g>
+                  <polygon class="rA" points="1362,144 1445,96 1528,144" />
+                  <rect class="wA" x="1372" y="142" width="146" height="142" rx="6" />
+                  <rect class="win" x="1390" y="164" width="24" height="36" rx="3" /><rect class="win" x="1476" y="164" width="24" height="36" rx="3" />
+                  <rect class="win" x="1390" y="228" width="24" height="28" rx="3" /><rect class="win" x="1476" y="228" width="24" height="28" rx="3" />
+                  <rect class="door" x="1429" y="228" width="32" height="56" rx="4" />
+                  <rect class="signboard" x="1390" y="202" width="110" height="28" rx="7" />
+                  <text class="signtext" x="1445" y="222" text-anchor="middle">School</text>
+                </g>
+
+                <!-- Workshop -->
+                <g>
+                  <polygon class="rD" points="30,428 115,382 200,428" />
+                  <rect class="wE" x="42" y="426" width="146" height="110" rx="6" />
+                  <rect class="signboard" x="67" y="436" width="96" height="28" rx="7" />
+                  <text class="signtext" x="115" y="456" text-anchor="middle">Workshop</text>
+                  <rect class="win" x="60" y="472" width="28" height="26" rx="3" /><rect class="win" x="142" y="472" width="28" height="26" rx="3" />
+                  <rect class="door" x="99" y="484" width="32" height="52" rx="4" />
+                </g>
+
+                <!-- Studio -->
+                <g>
+                  <polygon class="rE" points="1355,402 1445,356 1535,402" />
+                  <rect class="wC" x="1367" y="400" width="156" height="109" rx="6" />
+                  <rect class="signboard" x="1397" y="410" width="96" height="28" rx="7" />
+                  <text class="signtext" x="1445" y="430" text-anchor="middle">Studio</text>
+                  <rect class="win" x="1385" y="446" width="30" height="28" rx="3" /><rect class="win" x="1475" y="446" width="30" height="28" rx="3" />
+                  <rect class="door" x="1429" y="457" width="32" height="52" rx="4" />
+                </g>
+
+                <!-- Hospital -->
+                <g>
+                  <polygon class="rB" points="25,622 110,578 195,622" />
+                  <circle cx="110" cy="602" r="13" fill="#ffffff" />
+                  <rect x="108" y="594" width="4" height="16" fill="#000000" /><rect x="102" y="600" width="16" height="4" fill="#000000" />
+                  <rect class="wB" x="35" y="620" width="150" height="105" rx="6" />
+                  <rect class="signboard" x="55" y="632" width="110" height="28" rx="7" />
+                  <text class="signtext" x="110" y="652" text-anchor="middle">Hospital</text>
+                  <rect class="win" x="52" y="676" width="22" height="24" rx="3" /><rect class="win" x="146" y="676" width="22" height="24" rx="3" />
+                  <rect class="door" x="94" y="672" width="32" height="53" rx="4" />
+                </g>
+
+                <!-- Gym -->
+                <g>
+                  <polygon class="rD" points="1355,622 1445,578 1535,622" />
+                  <rect class="wD" x="1367" y="620" width="156" height="105" rx="6" />
+                  <rect class="signboard" x="1397" y="632" width="96" height="28" rx="7" />
+                  <text class="signtext" x="1445" y="652" text-anchor="middle">Gym</text>
+                  <rect class="win" x="1385" y="668" width="30" height="26" rx="3" /><rect class="win" x="1475" y="668" width="30" height="26" rx="3" />
+                  <rect class="door" x="1429" y="673" width="32" height="52" rx="4" />
+                </g>
+
+                <!-- Post Office -->
+                <g>
+                  <polygon class="rB" points="215,672 300,630 385,672" />
+                  <rect class="wB" x="227" y="670" width="146" height="96" rx="6" />
+                  <rect class="win" x="244" y="688" width="26" height="24" rx="3" /><rect class="win" x="330" y="688" width="26" height="24" rx="3" />
+                  <rect class="door" x="284" y="714" width="32" height="52" rx="4" />
+                  <rect class="signboard" x="246" y="774" width="108" height="30" rx="7" />
+                  <text class="signtext" x="300" y="796" text-anchor="middle">Post Office</text>
+                </g>
+
+                <!-- Cafe -->
+                <g>
+                  <polygon class="rA" points="435,672 520,630 605,672" />
+                  <rect class="wA" x="447" y="670" width="146" height="94" rx="6" />
+                  <rect class="win" x="465" y="692" width="34" height="26" rx="3" /><rect class="win" x="541" y="692" width="34" height="26" rx="3" />
+                  <rect x="447" y="670" width="146" height="14" fill="#000000" opacity=".6" />
+                  <rect class="door" x="504" y="712" width="32" height="52" rx="4" />
+                  <rect class="signboard" x="466" y="772" width="108" height="30" rx="7" />
+                  <text class="signtext" x="520" y="794" text-anchor="middle">Cafe</text>
+                </g>
+
+                <!-- Bakery -->
+                <g>
+                  <polygon class="rC" points="655,672 740,630 825,672" />
+                  <rect class="wE" x="667" y="670" width="146" height="96" rx="6" />
+                  <rect class="win" x="684" y="688" width="26" height="24" rx="3" /><rect class="win" x="770" y="688" width="26" height="24" rx="3" />
+                  <rect class="door" x="724" y="714" width="32" height="52" rx="4" />
+                  <rect class="signboard" x="686" y="774" width="108" height="30" rx="7" />
+                  <text class="signtext" x="740" y="796" text-anchor="middle">Bakery</text>
+                </g>
+
+                <!-- Market -->
+                <g>
+                  <rect class="wA" x="872" y="665" width="176" height="96" rx="6" />
+                  <path d="M866 665 L960 621 L1054 665 Z" fill="#000000" />
+                  <g fill="#000000"><rect x="872" y="665" width="22" height="16" /><rect x="916" y="665" width="22" height="16" /><rect x="960" y="665" width="22" height="16" /><rect x="1004" y="665" width="22" height="16" /></g>
+                  <g fill="#525252"><rect x="894" y="665" width="22" height="16" /><rect x="938" y="665" width="22" height="16" /><rect x="982" y="665" width="22" height="16" /><rect x="1026" y="665" width="22" height="16" /></g>
+                  <rect class="win" x="892" y="697" width="34" height="26" rx="3" /><rect class="win" x="994" y="697" width="34" height="26" rx="3" />
+                  <rect class="door" x="944" y="709" width="32" height="52" rx="4" />
+                  <rect class="signboard" x="906" y="769" width="108" height="30" rx="7" />
+                  <text class="signtext" x="960" y="791" text-anchor="middle">Market</text>
+                </g>
+
+                <!-- Bank -->
+                <g>
+                  <polygon class="rA" points="1092,672 1180,632 1268,672" />
+                  <rect class="wC" x="1107" y="670" width="146" height="96" rx="6" />
+                  <g fill="#404040">
+                    <rect x="1124" y="682" width="10" height="64" /><rect x="1150" y="682" width="10" height="64" />
+                    <rect x="1200" y="682" width="10" height="64" /><rect x="1226" y="682" width="10" height="64" />
+                  </g>
+                  <rect class="door" x="1164" y="714" width="32" height="52" rx="4" />
+                  <rect class="signboard" x="1126" y="774" width="108" height="30" rx="7" />
+                  <text class="signtext" x="1180" y="796" text-anchor="middle">Bank</text>
+                </g>
+
+                <!-- Park -->
+                <g>
+                  <ellipse class="pond" cx="600" cy="848" rx="110" ry="30" />
+                  <ellipse cx="600" cy="842" rx="80" ry="20" fill="#404040" opacity=".7" />
+                  <rect class="signboard" x="695" y="826" width="110" height="30" rx="7" />
+                  <text class="signtext" x="750" y="848" text-anchor="middle">Central Park</text>
+                </g>
+
+                <!-- Residences -->
+                <g>
+                  <polygon class="rD" points="30,802 85,772 140,802" />
+                  <rect class="wD" x="42" y="800" width="86" height="58" rx="5" />
+                  <rect class="win" x="54" y="816" width="18" height="20" rx="3" />
+                  <rect class="door" x="82" y="822" width="20" height="36" rx="3" />
+                  <polygon class="rD" points="1320,802 1375,772 1430,802" />
+                  <rect class="wD" x="1332" y="800" width="86" height="58" rx="5" />
+                  <rect class="win" x="1344" y="816" width="18" height="20" rx="3" />
+                  <rect class="door" x="1372" y="822" width="20" height="36" rx="3" />
+                  <polygon class="rB" points="1460,792 1515,762 1570,792" />
+                  <rect class="wB" x="1472" y="790" width="86" height="58" rx="5" />
+                  <rect class="win" x="1484" y="806" width="18" height="20" rx="3" />
+                  <rect class="door" x="1512" y="812" width="20" height="36" rx="3" />
+                </g>
+
+                <!-- Trees -->
+                <g>
+                  <g transform="translate(300,362) scale(.8)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="-16" cy="4" r="16" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(580,352) scale(.7)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(830,350) scale(.85)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="-16" cy="4" r="16" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(1090,354) scale(.8)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="-16" cy="4" r="16" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(1335,362) scale(.7)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(500,442) scale(.65)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top2" cx="0" cy="-8" r="24" /><circle class="tree-top" cx="-15" cy="4" r="15" /></g>
+                  <g transform="translate(1100,448) scale(.7)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="-16" cy="4" r="16" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(250,602) scale(.8)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="-16" cy="4" r="16" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(1252,602) scale(.85)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="-16" cy="4" r="16" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(400,848) scale(.9)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="-16" cy="4" r="16" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(838,852) scale(.8)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="-16" cy="4" r="16" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(1025,840) scale(.9)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="-16" cy="4" r="16" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(205,858) scale(.75)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top" cx="0" cy="-8" r="24" /><circle class="tree-top2" cx="16" cy="4" r="16" /></g>
+                  <g transform="translate(1205,858) scale(.7)"><rect class="trunk" x="-4" y="6" width="8" height="20" /><circle class="tree-top2" cx="0" cy="-8" r="24" /><circle class="tree-top" cx="-15" cy="4" r="15" /></g>
+                </g>
+
+                <!-- Street lamps -->
+                <g fill="#ffffff" stroke="#525252" stroke-width="2">
+                  <circle cx="548" cy="492" r="6" /><circle cx="1052" cy="492" r="6" />
+                  <circle cx="548" cy="552" r="6" /><circle cx="1052" cy="552" r="6" />
+                </g>
+
+                <g id="agentLayer"></g>
+              </svg>
+              <div id="bubbles"></div>
+            </div>
+          </div>
+
+          <div class="detail" id="detail" aria-live="polite"></div>
+        </div>
+
+        <aside class="feed-card">
+          <div class="feed-head"><h2>Town Feed</h2><span>Live updates on work and conversations</span></div>
+          <ul id="feed"></ul>
+        </aside>
+      </div>
+
+      <h2 class="roster-title">Town Residents</h2>
+      <p class="roster-sub">All 20 residents have their own jobs, with live status updates. Click a card to find them on the map.</p>
+      <div class="roster" id="roster"></div>
+
+      <footer>Agent Town · Residents are driven by an in-page simulation. Refresh the page to start a new day.</footer>
+    </div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============ Town data ============ */
+var BUILDINGS = {
+  hall:    { name:'Town Hall',   x:180,  y:340 },
+  library: { name:'Library',   x:430,  y:318 },
+  data:    { name:'Data Center', x:700,  y:318 },
+  lab:     { name:'Lab',   x:960,  y:318 },
+  museum:  { name:'Museum',  x:1220, y:324 },
+  school:  { name:'School',  x:1445, y:318 },
+  workshop:{ name:'Workshop',     x:115,  y:560 },
+  studio:  { name:'Studio', x:1445, y:534 },
+  hospital:{ name:'Hospital', x:110,  y:750 },
+  gym:     { name:'Gym',    x:1445, y:750 },
+  post:    { name:'Post Office',     x:300,  y:645 },
+  cafe:    { name:'Cafe',   x:520,  y:645 },
+  bakery:  { name:'Bakery',  x:740,  y:645 },
+  market:  { name:'Market',     x:960,  y:640 },
+  bank:    { name:'Bank',    x:1180, y:645 },
+  park:    { name:'Central Park', x:600,  y:808 },
+  plaza:   { name:'Central Plaza', x:800,  y:520 }
+};
+var BKEYS = Object.keys(BUILDINGS);
+
+var TASKS = {
+  'Coordinator':   ['Prioritize today\'s tasks','Coordinate progress across teams','Draft the weekly town report','Run the morning stand-up'],
+  'Developer':     ['Fix the login page bug','Finish API integration','Refactor the orders module','Write unit tests for the new feature'],
+  'Designer':      ['Design the new homepage','Refine the icon guidelines','Build an animation prototype','Polish design files for handoff'],
+  'Data Analyst':  ['Clean the sales data','Build a metrics dashboard','Analyze the retention curve','Double-check report definitions'],
+  'Researcher':    ['Read industry reports','Organize competitor notes','Test a new hypothesis','Summarize findings into a brief'],
+  'Copywriter':    ['Write product descriptions','Polish the release notes','Draft the town announcement','Name the new feature'],
+  'Translator':    ['Translate the user manual','Proofread bilingual docs','Localize the new feature copy','Update the glossary'],
+  'QA Tester':     ['Run the regression suite','Reproduce the crash issue','Verify the new release','Write up the test report'],
+  'DevOps':        ['Check server health','Scale up the database','Handle an alert','Back up critical data'],
+  'Support':       ['Reply to user questions','Update the FAQ','Follow up on open tickets','Summarize user feedback'],
+  'Finance':       ['Reconcile this month\'s books','Organize expense receipts','Build the budget sheet','Settle supplier payments'],
+  'Legal':         ['Review contract terms','Check the compliance list','Draft a partnership agreement','Answer legal questions'],
+  'Courier':       ['Deliver files and parcels','Pick up signed receipts','Drop off meeting materials','Sort today\'s mail'],
+  'Gardener':      ['Trim the plaza flower beds','Water the new trees','Set up the event space','Clear the park paths'],
+  'Teacher':       ['Prepare tomorrow\'s lesson plan','Grade the homework stack','Set up the classroom display','Plan the school field trip'],
+  'Doctor':        ['See the morning patients','Update patient charts','Check the lab results','Restock the medicine cabinet'],
+  'Curator':       ['Catalog the new exhibits','Restore a damaged frame','Write the exhibit labels','Plan the next exhibition'],
+  'Banker':        ['Process loan applications','Balance the vault ledger','Meet a new client','Review account statements'],
+  'Baker':         ['Knead the morning dough','Decorate the new cakes','Check the oven temperature','Stock the display shelves'],
+  'Trainer':       ['Lead the morning workout','Adjust the training plans','Check the gym equipment','Coach a new member']
+};
+
+var AGENT_DEFS = [
+  { name:'Agent A',   role:'Coordinator',  color:'#262626', home:'hall' },
+  { name:'Agent B',  role:'Developer',    color:'#171717', home:'workshop' },
+  { name:'Agent C',  role:'Designer',     color:'#404040', home:'studio' },
+  { name:'Agent D',  role:'Data Analyst', color:'#333333', home:'data' },
+  { name:'Agent E',  role:'Researcher',   color:'#1f1f1f', home:'library' },
+  { name:'Agent F',  role:'Copywriter',   color:'#2e2e2e', home:'library' },
+  { name:'Agent G', role:'Translator',   color:'#3a3a3a', home:'library' },
+  { name:'Agent H', role:'QA Tester',    color:'#232323', home:'lab' },
+  { name:'Agent I',  role:'DevOps',       color:'#111111', home:'data' },
+  { name:'Agent J',  role:'Support',      color:'#454545', home:'hall' },
+  { name:'Agent K',  role:'Finance',      color:'#2a2a2a', home:'market' },
+  { name:'Agent L',   role:'Legal',        color:'#1a1a1a', home:'hall' },
+  { name:'Agent M',  role:'Courier',      color:'#383838', home:'post' },
+  { name:'Agent N',   role:'Gardener',     color:'#222222', home:'park' },
+  { name:'Agent O',  role:'Teacher',      color:'#2d2d2d', home:'school' },
+  { name:'Agent P',  role:'Doctor',       color:'#191919', home:'hospital' },
+  { name:'Agent Q',  role:'Curator',      color:'#3d3d3d', home:'museum' },
+  { name:'Agent R',  role:'Banker',       color:'#242424', home:'bank' },
+  { name:'Agent S',  role:'Baker',        color:'#363636', home:'bakery' },
+  { name:'Agent T',  role:'Trainer',      color:'#1c1c1c', home:'gym' }
+];
+
+/* Every resident wears the Agentville mark: a white minimalist robot head on black —
+   rounded-square head, a single antenna with a round tip, two black dot eyes
+   and a black plus-sign mouth, matching the town's avatar. */
+function robotAvatarSVG(){
+  return '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">'
+    + '<rect width="48" height="48" fill="#000000"/>'
+    + '<rect x="22.8" y="8" width="2.4" height="8" fill="#ffffff"/>'
+    + '<circle cx="24" cy="6.5" r="3.2" fill="#ffffff"/>'
+    + '<rect x="9" y="15" width="30" height="26" rx="7" fill="#ffffff"/>'
+    + '<path d="M9 31 L14.5 34.5 L16.5 41" fill="none" stroke="#000000" stroke-width="2"/>'
+    + '<path d="M39 31 L33.5 34.5 L31.5 41" fill="none" stroke="#000000" stroke-width="2"/>'
+    + '<circle cx="18" cy="25.5" r="2.9" fill="#000000"/>'
+    + '<circle cx="30" cy="25.5" r="2.9" fill="#000000"/>'
+    + '<rect x="20" y="31.4" width="8" height="2.4" fill="#000000"/>'
+    + '<rect x="22.8" y="28.6" width="2.4" height="8" fill="#000000"/>'
+    + '</svg>';
+}
+
+/* Chat scripts when agents meet: A / B take turns */
+var CHATS = [
+  [['A','Morning! I have synced today\'s task list.'],['B','Got it, I will get started right away.']],
+  [['A','I need to check one detail of this request with you.'],['B','Go ahead, I am taking notes.'],['A','Can we move the deadline up to Thursday?'],['B','No problem, I will reorder my tasks.']],
+  [['A','My first draft is done. Could you take a look?'],['B','Sure, send it over. Feedback in ten minutes.']],
+  [['A','Found the cause of that issue — the data definitions did not match.'],['B','Great, I will update mine to the new definition.']],
+  [['A','Are you joining the review this afternoon? I have all the materials ready.'],['B','Yes, I will bring the latest progress sheet too.']],
+  [['A','Users say loading feels slow. I want to optimize it.'],['B','I will help you pinpoint where it slows down.']],
+  [['A','This file is urgent. Could you prioritize it?'],['B','Sure, let me wrap up what I am on first.']],
+  [['A','The new version passed testing. We can ship it!'],['B','Nice work! I will let everyone know.']],
+  [['A','I collected the common questions. Shall we turn them into a handbook?'],['B','Good idea, saves us answering the same things twice.']],
+  [['A','I checked the budget sheet — everything matches.'],['B','Thanks, I will file it away.']],
+  [['A','I think this plan could use one more polish pass.'],['B','Agreed, let us list the issues first.'],['A','Okay, I will list them, you add yours.']],
+  [['A','There is a sharing session at the plaza this afternoon. Want to go together?'],['B','Sounds good, a nice change of pace.']]
+];
+
+/* Thinking out loud while working solo */
+var AMBIENT = {
+  'Developer':['This bug is hiding deep...','Build passed. Nice.','One more small refactor, then done.'],
+  'Designer':['Let me try another take on this color.','The spacing is off by a hair. Redo.','Yes, this version looks much better.'],
+  'Data Analyst':['This curve looks interesting.','Data cleaned. Running the model now.','Found the outlier!'],
+  'Researcher':['This report is worth a close read.','Noted — will verify later.','Almost have all the sources.'],
+  'Copywriter':['This line could flow better.','Three headline options, then pick one.','Idea struck — writing it down now.'],
+  'Translator':['Need to check the natural phrasing for this term.','One more pass over the bilingual draft.','Glossary updated again.'],
+  'QA Tester':['Clicking through this flow once more...','Reproduced it — screenshot saved!','Edge cases need coverage too.'],
+  'DevOps':['Servers all healthy.','Alert handled, back to patrol.','Backup finished. All good.'],
+  'Support':['That user\'s issue is resolved.','Let me soften the tone of this reply.','Ticket queue almost clear. Keep going.'],
+  'Finance':['This entry reconciles.','One page left on the report.','Numbers must be exact — checking again.'],
+  'Legal':['This clause needs attention.','Compliance checklist is halfway done.','Wording needs to be more precise.'],
+  'Coordinator':['Checking whose task is close to deadline.','Updating the progress sheet.','Need to notify everyone about the afternoon meeting.'],
+  'Courier':['Next stop: the Library!','All parcels intact, no worries.','Steps are heading past ten thousand again today.'],
+  'Gardener':['These flowers need water.','New sprouts are coming up.','The plaza is all tidied up.'],
+  'Teacher':['Tomorrow\'s lesson is almost ready.','This class is making great progress.','Need more markers for the whiteboard.'],
+  'Doctor':['Patient charts are up to date.','The ward is calm this morning.','Lab results look good today.'],
+  'Curator':['This exhibit deserves a closer look.','The new gallery layout works well.','Labels rewritten — much clearer now.'],
+  'Banker':['The ledger balances to the cent.','A busy morning at the counter.','Loan files are all in order.'],
+  'Baker':['The first batch smells amazing.','Oven is at the perfect temperature.','Almost sold out of croissants again.'],
+  'Trainer':['Great energy in the gym today.','New personal best on the board!','Stretching first — always.']
+};
+
+var BROADCASTS = [
+  'Town announcement: a new batch of industry reports has arrived at the Library.',
+  'Town announcement: the Cafe has a new item today — drop by when you wrap up.',
+  'Town announcement: experience-sharing session at Central Plaza at 3 PM.',
+  'Town announcement: the Data Center has scheduled maintenance tonight — save your work early.',
+  'Town announcement: new office supplies have arrived at the Market — help yourself.',
+  'Town announcement: the Museum\'s new exhibition opens this weekend — residents get in free.',
+  'Town announcement: free health check-ups at the Hospital on Friday morning.',
+  'Town announcement: the Bakery now serves breakfast — fresh bread from 7 AM.'
+];
+
+/* ============ Helpers ============ */
+function rnd(a,b){ return a + Math.random()*(b-a); }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+var SVGNS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs){
+  var n = document.createElementNS(SVGNS, tag);
+  for (var k in attrs) n.setAttribute(k, attrs[k]);
+  return n;
+}
+
+/* ============ State ============ */
+var agents = [];
+var stats = { chat:0, task:0, hand:0 };
+var townMinutes = 9*60;
+var paused = false;
+var speedMul = 1;
+var selected = null;
+var chatsActive = [];
+var broadcastIdx = 0;
+
+var layer = document.getElementById('agentLayer');
+var bubblesBox = document.getElementById('bubbles');
+var feedEl = document.getElementById('feed');
+var rosterEl = document.getElementById('roster');
+var detailEl = document.getElementById('detail');
+var clockEl = document.getElementById('clock');
+
+var SLOTS = [[0,0],[-32,4],[32,4],[-60,10],[60,10],[0,15],[-32,18],[32,18],[-84,14],[84,14]];
+function slotFor(buildingKey, agent){
+  var occ = agents.filter(function(a){ return a !== agent && a.building === buildingKey && a.state !== 'walk'; });
+  var i = occ.length % SLOTS.length;
+  var b = BUILDINGS[buildingKey];
+  return { x: b.x + SLOTS[i][0], y: b.y + SLOTS[i][1] };
+}
+function clockStr(){
+  var h = Math.floor(townMinutes/60) % 24, m = Math.floor(townMinutes % 60);
+  return (h<10?'0':'')+h+':'+(m<10?'0':'')+m;
+}
+
+/* ============ Create residents ============ */
+AGENT_DEFS.forEach(function(def, idx){
+  var a = {
+    id: idx, name: def.name, role: def.role, color: def.color, home: def.home,
+    building: def.home, state:'work', task: pick(TASKS[def.role]),
+    timer: rnd(4,10), x:0, y:0, tx:0, ty:0, face:1, phase: Math.random()*6.28,
+    chatCd: rnd(0,6), log: []
+  };
+  var s = slotFor(def.home, a);
+  a.x = s.x; a.y = s.y;
+
+  var g = el('g', { 'class':'agent' });
+  var ring = el('circle', { 'class':'selring', cx:0, cy:-16, r:31 });
+  var body = el('g', {});
+  var shadow = el('ellipse', { cx:0, cy:14, rx:15, ry:4.5, fill:'rgba(0,0,0,.45)' });
+  /* Agentville robot head, drawn after the town avatar: white rounded-square
+     head, antenna with a round tip, black dot eyes and a plus-sign mouth. */
+  var bot = el('g', {});
+  bot.appendChild(el('rect', { x:-1.6, y:-47, width:3.2, height:11, fill:'#ffffff' }));
+  bot.appendChild(el('circle', { cx:0, cy:-49.5, r:4.4, fill:'#ffffff', stroke:'#000000', 'stroke-width':'1' }));
+  bot.appendChild(el('rect', { x:-16.5, y:-37, width:33, height:36, rx:8, fill:'#ffffff', stroke:'#000000', 'stroke-width':'1.6' }));
+  bot.appendChild(el('path', { d:'M-16.5 -8 L-10.5 -4 L-8.5 1', fill:'none', stroke:'#000000', 'stroke-width':'2.2' }));
+  bot.appendChild(el('path', { d:'M16.5 -8 L10.5 -4 L8.5 1', fill:'none', stroke:'#000000', 'stroke-width':'2.2' }));
+  bot.appendChild(el('circle', { cx:-6.8, cy:-21, r:3.3, fill:'#000000' }));
+  bot.appendChild(el('circle', { cx:6.8, cy:-21, r:3.3, fill:'#000000' }));
+  bot.appendChild(el('rect', { x:-5.5, y:-13.2, width:11, height:3, fill:'#000000' }));
+  bot.appendChild(el('rect', { x:-1.5, y:-17.2, width:3, height:11, fill:'#000000' }));
+  var pkg = el('g', { id:'pkg-'+idx });
+  var pkgBox = el('rect', { x:17, y:-6, width:11, height:10, rx:2, fill:'#111111', stroke:'#737373', 'stroke-width':'1.4' });
+  pkg.appendChild(pkgBox); pkg.style.display = 'none';
+  body.appendChild(shadow); body.appendChild(bot); body.appendChild(pkg);
+  var label = el('text', { 'class':'nametag', x:0, y:34 });
+  label.textContent = def.name;
+  g.appendChild(ring); g.appendChild(body); g.appendChild(label);
+  g.addEventListener('click', function(){ selectAgent(a); });
+  layer.appendChild(g);
+
+  a.g = g; a.bodyG = body; a.pkg = pkg;
+  a.bubble = document.createElement('div');
+  a.bubble.className = 'bubble';
+  bubblesBox.appendChild(a.bubble);
+  a.bubbleUntil = 0;
+  agents.push(a);
+});
+function shade(hex){
+  var n = parseInt(hex.slice(1), 16);
+  var r = Math.max(0, ((n>>16)&255) - 55), g = Math.max(0, ((n>>8)&255) - 55), b = Math.max(0, (n&255) - 55);
+  return 'rgb('+r+','+g+','+b+')';
+}
+
+/* ============ Roster and detail ============ */
+agents.forEach(function(a){
+  var card = document.createElement('button');
+  card.type = 'button'; card.className = 'card'; card.id = 'card-'+a.id;
+  card.innerHTML =
+    '<span class="row1"><span class="avatar">'+robotAvatarSVG()+'</span>' +
+    '<span><span class="nm">'+esc(a.name)+'</span><br><span class="rl">'+esc(a.role)+' · Based at '+esc(BUILDINGS[a.home].name)+'</span></span></span>' +
+    '<span class="st" id="st-'+a.id+'"><i></i><span></span></span>';
+  card.addEventListener('click', function(){ selectAgent(a); });
+  rosterEl.appendChild(card);
+  a.card = card;
+});
+
+function statusText(a){
+  if (a.state === 'walk') return 'Heading to ' + BUILDINGS[a.dest].name + (a.carrying ? ', carrying a parcel' : '');
+  if (a.state === 'chat') return 'Chatting with ' + a.chatPartner.name;
+  return 'At ' + BUILDINGS[a.building].name + ': ' + a.task;
+}
+function renderDetail(){
+  if (!selected) return;
+  var a = selected;
+  var logs = a.log.length ? a.log.map(function(s){ return '<li>'+s+'</li>'; }).join('') : '<li>Just started work for today.</li>';
+  detailEl.innerHTML =
+    '<span class="avatar">'+robotAvatarSVG()+'</span>' +
+    '<h3>'+esc(a.name)+' <span class="role">'+esc(a.role)+' · Based at '+esc(BUILDINGS[a.home].name)+'</span></h3>' +
+    '<p class="now" style="margin:0">Now: <b>'+esc(statusText(a))+'</b></p>' +
+    '<ul>'+logs+'</ul>';
+}
+function selectAgent(a){
+  selected = a;
+  agents.forEach(function(x){
+    x.g.setAttribute('class', x === a ? 'agent selected' : 'agent');
+    x.card.classList.toggle('sel', x === a);
+  });
+  renderDetail();
+}
+function logAgent(a, html){
+  a.log.unshift('<b>'+clockStr()+'</b> '+html);
+  if (a.log.length > 4) a.log.pop();
+  if (selected === a) renderDetail();
+}
+
+/* ============ Feed ============ */
+function addFeed(tag, tagText, html){
+  var li = document.createElement('li');
+  li.innerHTML = '<span class="t">'+clockStr()+'</span><span class="tag '+tag+'">'+tagText+'</span><span>'+html+'</span>';
+  feedEl.insertBefore(li, feedEl.firstChild);
+  while (feedEl.children.length > 42) feedEl.removeChild(feedEl.lastChild);
+}
+function who(a){ return '<span class="who"><span class="dot" style="background:#ffffff"></span>'+esc(a.name)+'</span>'; }
+
+/* ============ Speech bubbles ============ */
+function showBubble(a, text, dur){
+  a.bubble.textContent = text;
+  a.bubble.classList.add('show');
+  a.bubbleUntil = performance.now() + dur*1000;
+}
+
+/* ============ Behavior ============ */
+function finishWork(a){
+  stats.task++;
+  document.getElementById('statTask').textContent = stats.task;
+  addFeed('tag-task','Done', who(a)+' finished "'+esc(a.task)+'" at '+BUILDINGS[a.building].name);
+  logAgent(a, 'Finished "'+esc(a.task)+'" at '+BUILDINGS[a.building].name);
+
+  /* ~1 in 3 chance to hand the result to another resident */
+  if (Math.random() < 0.34){
+    var others = agents.filter(function(x){ return x !== a; });
+    var b = pick(others);
+    stats.hand++;
+    document.getElementById('statHand').textContent = stats.hand;
+    addFeed('tag-hand','Handoff', who(a)+' handed the result of "'+esc(a.task)+'" to '+who(b));
+    logAgent(a, 'Handed the result to '+esc(b.name));
+    logAgent(b, 'Received the handoff from '+esc(a.name));
+  }
+
+  /* Decide next step: head home / visit another building / find a collaborator */
+  var r = Math.random();
+  var dest;
+  if (a.role === 'Courier') dest = pick(BKEYS.filter(function(k){ return k !== a.building; }));
+  else if (r < 0.38) dest = a.home;
+  else if (r < 0.62){
+    var othersHere = agents.filter(function(x){ return x !== a && x.state !== 'walk'; });
+    dest = othersHere.length ? pick(othersHere).building : pick(BKEYS);
+  } else dest = pick(BKEYS);
+  if (dest === a.building && Math.random() < 0.5){
+    a.task = pick(TASKS[a.role]);
+    a.timer = rnd(5,11);
+    logAgent(a, 'Started a new task: "'+esc(a.task)+'"');
+    return;
+  }
+  startWalk(a, dest);
+}
+function startWalk(a, dest){
+  a.dest = dest;
+  var s = slotFor(dest, a);
+  a.tx = s.x; a.ty = s.y;
+  a.state = 'walk';
+  a.carrying = (a.role === 'Courier' && Math.random() < 0.8) || Math.random() < 0.18;
+  a.pkg.style.display = a.carrying ? 'block' : 'none';
+  a.face = a.tx >= a.x ? 1 : -1;
+}
+function arrive(a){
+  a.building = a.dest;
+  a.state = 'work';
+  a.pkg.style.display = 'none';
+  if (a.carrying && a.role === 'Courier'){
+    addFeed('tag-hand','Delivery', who(a)+' delivered a parcel to '+BUILDINGS[a.building].name);
+    logAgent(a, 'Delivered a parcel to '+BUILDINGS[a.building].name);
+    a.carrying = false;
+  }
+  a.task = pick(TASKS[a.role]);
+  a.timer = rnd(5,11);
+
+  /* May chat with a resident in the same building */
+  if (a.chatCd <= 0){
+    var partners = agents.filter(function(x){
+      return x !== a && x.building === a.building && x.state === 'work' && x.chatCd <= 0;
+    });
+    if (partners.length && Math.random() < 0.72) startChat(a, pick(partners));
+  }
+}
+function startChat(a, b){
+  var script = pick(CHATS);
+  a.state = 'chat'; b.state = 'chat';
+  a.chatPartner = b; b.chatPartner = a;
+  a.chatCd = b.chatCd = rnd(14,26);
+  a.face = b.x >= a.x ? 1 : -1;
+  b.face = a.x >= b.x ? 1 : -1;
+  chatsActive.push({ a:a, b:b, lines:script, idx:0, wait:0 });
+  logAgent(a, 'Started chatting with '+esc(b.name));
+  logAgent(b, 'Started chatting with '+esc(a.name));
+}
+function stepChat(c){
+  if (c.idx >= c.lines.length){
+    c.a.state = 'work'; c.b.state = 'work';
+    c.a.timer = Math.max(c.a.timer, rnd(3,6));
+    c.b.timer = Math.max(c.b.timer, rnd(3,6));
+    return false;
+  }
+  var line = c.lines[c.idx];
+  var speaker = line[0] === 'A' ? c.a : c.b;
+  var other = line[0] === 'A' ? c.b : c.a;
+  showBubble(speaker, line[1], 1.7);
+  stats.chat++;
+  document.getElementById('statChat').textContent = stats.chat;
+  addFeed('tag-chat','Chat', who(speaker)+' to '+who(other)+': "'+esc(line[1])+'"');
+  logAgent(speaker, 'Said to '+esc(other.name)+': "'+esc(line[1])+'"');
+  c.idx++;
+  c.wait = 1.85;
+  return true;
+}
+
+/* ============ Main loop ============ */
+var lastT = performance.now();
+var uiTimer = 0, ambientTimer = 6, broadcastTimer = 20, clockDay = 9;
+
+function frame(now){
+  var dt = Math.min(0.05, (now - lastT)/1000);
+  lastT = now;
+  requestAnimationFrame(frame);
+  if (paused) return;
+  var sdt = dt * speedMul;
+
+  townMinutes += sdt * 2;
+  if (Math.floor(townMinutes/60) !== clockDay){
+    clockDay = Math.floor(townMinutes/60);
+    if (clockDay === 12) addFeed('tag-news','Notice','Town announcement: lunch break — the Cafe and the park are getting lively.');
+    if (clockDay === 18) addFeed('tag-news','Notice','Town announcement: evening is here — residents are wrapping up for the day.');
+  }
+  clockEl.textContent = clockStr();
+
+  /* Advance chats */
+  for (var i = chatsActive.length-1; i >= 0; i--){
+    var c = chatsActive[i];
+    c.wait -= sdt;
+    if (c.wait <= 0){ if (!stepChat(c)) chatsActive.splice(i,1); }
+  }
+
+  /* Announcements and ambient lines */
+  broadcastTimer -= sdt;
+  if (broadcastTimer <= 0){
+    broadcastTimer = rnd(24,38);
+    addFeed('tag-news','Notice', esc(BROADCASTS[broadcastIdx % BROADCASTS.length]));
+    broadcastIdx++;
+  }
+  ambientTimer -= sdt;
+  if (ambientTimer <= 0){
+    ambientTimer = rnd(4,8);
+    var workers = agents.filter(function(x){ return x.state === 'work'; });
+    if (workers.length){
+      var w = pick(workers);
+      var lines = AMBIENT[w.role];
+      if (lines) showBubble(w, pick(lines), 2.2);
+    }
+  }
+
+  /* Resident states */
+  agents.forEach(function(a){
+    a.chatCd -= sdt;
+    if (a.state === 'walk'){
+      var dx = a.tx - a.x, dy = a.ty - a.y;
+      var dist = Math.sqrt(dx*dx + dy*dy);
+      var step = 62 * sdt;
+      if (dist <= step){ a.x = a.tx; a.y = a.ty; arrive(a); }
+      else { a.x += dx/dist*step; a.y += dy/dist*step; }
+    } else if (a.state === 'work'){
+      a.timer -= sdt;
+      if (a.timer <= 0) finishWork(a);
+    }
+  });
+
+  /* Render positions and bubbles */
+  var W = document.getElementById('sceneBox').clientWidth;
+  var H = W * 900/1600;
+  agents.forEach(function(a){
+    var bob = a.state === 'walk' ? Math.sin(now/90 + a.phase) * 1.8 : 0;
+    a.g.setAttribute('transform', 'translate('+a.x.toFixed(1)+','+(a.y+bob).toFixed(1)+')');
+    a.bodyG.setAttribute('transform', 'scale('+a.face+',1)');
+    if (now > a.bubbleUntil) a.bubble.classList.remove('show');
+    else {
+      a.bubble.style.left = (a.x/1600*100) + '%';
+      a.bubble.style.top = ((a.y - 66)/900*100) + '%';
+    }
+  });
+
+  /* Refresh roster status every 0.5s */
+  uiTimer -= dt;
+  if (uiTimer <= 0){
+    uiTimer = 0.5;
+    agents.forEach(function(a){
+      var st = document.getElementById('st-'+a.id);
+      st.className = 'st' + (a.state === 'walk' ? ' walk' : a.state === 'chat' ? ' chat' : '');
+      st.lastElementChild.textContent = statusText(a);
+    });
+    if (selected) renderDetail();
+  }
+}
+
+/* ============ Controls ============ */
+var btnPause = document.getElementById('btnPause');
+btnPause.addEventListener('click', function(){
+  paused = !paused;
+  btnPause.textContent = paused ? 'Resume' : 'Pause';
+  btnPause.setAttribute('aria-pressed', paused ? 'true' : 'false');
+  btnPause.classList.toggle('on', paused);
+});
+document.querySelectorAll('.spd').forEach(function(b){
+  b.addEventListener('click', function(){
+    speedMul = parseFloat(b.getAttribute('data-speed'));
+    document.querySelectorAll('.spd').forEach(function(x){ x.classList.toggle('on', x === b); });
+  });
+});
+
+/* Opening */
+selectAgent(agents[0]);
+addFeed('tag-news','Notice','Town announcement: good morning! All 20 residents are on duty — a new day begins.');
+logAgent(agents[0], 'Ran the morning stand-up and assigned today\'s tasks');
+agents.forEach(function(a){ logAgent(a, 'Started today\'s work: "'+esc(a.task)+'"'); });
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
